@@ -3,5 +3,5 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
-CODEX_TASK.md
+CODEX_TASK/*
 next-feature.txt
