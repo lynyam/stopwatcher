@@ -1,4 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod foreground;
+#[cfg(target_os = "macos")]
+mod login_item;
 mod store;
 #[cfg(target_os = "macos")]
 mod system_events;
@@ -36,10 +39,7 @@ async fn save_stopwatch(
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            foreground::show(app);
         }))
         .setup(|app| {
             app.manage(Mutex::new(Store::new(
@@ -47,12 +47,19 @@ fn main() {
             )));
             #[cfg(target_os = "macos")]
             system_events::start(app.handle().clone())?;
+            #[cfg(target_os = "macos")]
+            if let Err(error) = login_item::register_installed_app() {
+                eprintln!("Login launch: {error}");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![load_stopwatch, save_stopwatch])
         .build(tauri::generate_context!())
         .expect("Failed to build Work Stopwatch")
-        .run(|_, event| {
+        .run(|app, event| {
+            if let tauri::RunEvent::Ready = event {
+                foreground::show(app);
+            }
             if let tauri::RunEvent::Exit = event {
                 #[cfg(target_os = "macos")]
                 system_events::stop();
