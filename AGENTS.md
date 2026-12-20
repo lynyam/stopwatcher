@@ -19,9 +19,15 @@ Claude share these rules.
    handoff. Check the assignee, delegate and claim comments. If ownership
    or scope is unclear, stop and clarify.
 3. Select the branch below, starting new work from current `origin/main`.
-   Comment on the issue with the agent and branch, then set **In Progress**.
-   Before editing, reread the status, ownership, comments and linked PRs.
-   If another agent has claimed the work, stop and resolve the conflict.
+   Post a Linear claim with the agent, branch and a unique run ID (for example,
+   a fresh UUID for each Codex session).
+4. Reread the status, ownership, comments and linked PRs before changing
+   status and again before editing. The earliest valid active claim by Linear
+   creation time wins. An explicit handoff supersedes the previous claim.
+   If the order or ownership is ambiguous, pause and ask Léon. A losing run
+   must stop without editing or changing status, even to **Blocked**.
+   Only the winning run sets **In Progress** and proceeds after rechecking.
+   Linear comments coordinate work but cannot lock the issue atomically.
 
 ## Git branches for Linear issues
 
@@ -46,16 +52,24 @@ Include the uppercase issue ID in the PR title, e.g. `FLL-1: Standardize branch 
 
 ## Implement and verify
 
-Stay within the agreed scope. Review the diff against the acceptance criteria,
-run `git diff --check` and use the relevant automated and manual checks in
+Stay within the agreed scope. Review the diff against the acceptance criteria
+and use the relevant automated and manual checks in
 `README.md` and the issue. Report passed, failed and unrun checks separately,
 including reasons for omissions. Distinguish simulations from real macOS tests.
 Leave unverified criteria unchecked.
 
+Check whitespace at each stage. These checks cannot establish correctness.
+
+1. Run `git diff --check` on unstaged edits.
+2. Stage only task changes, inspect the staged diff and run
+   `git diff --cached --check` before committing.
+3. After committing, refresh `origin/main` with `git fetch origin` and run
+   `git diff --check origin/main...HEAD` before pushing.
+
 ## Hand off for review
 
-1. Stage only task changes, inspect the staged diff and commit. Push only the
-   task branch. Update the issue's PR against `main` or open one if none exists.
+1. Push only the task branch. Update the issue's PR against `main` or open one
+   if none exists.
    Link the Linear issue and include the rationale, changes, check results
    and manual steps with expected outcomes.
 2. Verify the PR appears on the Linear issue and the status is **In Review**.
@@ -65,8 +79,20 @@ Leave unverified criteria unchecked.
    review and provides Léon with manual steps. Leave **Done** to Léon after
    validation. Never merge without explicit approval.
 
+## Address review feedback
+
+1. On an explicit request to address feedback, reread the Linear issue,
+   comments and current PR review threads. Reuse the existing branch and PR.
+   Follow the claim and handoff checks above to return to **In Progress**.
+2. Address the feedback, rerun relevant checks and follow the commit and
+   push steps above. Summarize fixes, verification results and remaining
+   items in a Linear comment linking the updated PR.
+3. Return the issue to **In Review** for another review. Check Linear after
+   pushing, set the status if needed and reread it to confirm. A push alone
+   does not guarantee a transition. Do not merge or mark **Done**.
+
 ## If blocked
 
-At any stage, record the previous status, cause and next action in a Linear
+If you own the issue, record the previous status, cause and next action in a Linear
 comment and set **Blocked** when possible. Restore the previous status when
 resolved. Report missing permissions and any updates you could not make.
