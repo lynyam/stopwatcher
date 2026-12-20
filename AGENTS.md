@@ -79,6 +79,23 @@ Check whitespace at each stage. These checks cannot establish correctness.
    review and provides Léon with manual steps. Leave **Done** to Léon after
    validation. Never merge without explicit approval.
 
+## Code review priorities
+
+These levels guide how agents handle review findings. They do not change
+Linear ticket priorities or automatically enforce merge rules.
+
+- **P0 (critical)** — Stop affected work, notify Léon and immediately prioritize
+  a safe fix. Block merge until resolved.
+- **P1 (high)** — Resolve before merge.
+- **P2 (medium)** — Resolve before merge unless Léon explicitly agrees to
+  defer. Record his decision in the PR.
+- **P3 (low)** — A fix is recommended. Deferral does not block merge.
+- **P4 (optional)** — Implement only on explicit request.
+
+Work from P0 to P4 within the agreed scope. Report the outcome of every
+finding and explain each deferral. If it is unclear whether a finding blocks
+merge, ask Léon before proceeding. Never merge without explicit approval.
+
 ## Address review feedback
 
 1. On an explicit request to address feedback, reread the Linear issue,
