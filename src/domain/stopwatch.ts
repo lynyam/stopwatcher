@@ -7,6 +7,7 @@ export interface Lap {
 }
 export interface StopwatchState {
   version: 1;
+  lastAutomaticStop?: { reason: "lock" | "sleep"; atEpochMs: number };
   status: "idle" | "running" | "stopped";
   accumulatedMs: number;
   runningSinceEpochMs: number | null;
@@ -36,7 +37,12 @@ export function transition(
   id = crypto.randomUUID(),
 ): StopwatchState {
   if (action === "start" && s.status !== "running")
-    return { ...s, status: "running", runningSinceEpochMs: now };
+    return {
+      ...s,
+      status: "running",
+      runningSinceEpochMs: now,
+      lastAutomaticStop: undefined,
+    };
   if (action === "stop" && s.status === "running")
     return {
       ...s,
@@ -108,5 +114,14 @@ export function restore(value: unknown): StopwatchState {
     (s.status === "idle" && (s.accumulatedMs !== 0 || s.laps.length !== 0))
   )
     return initialState();
+  if (
+    s.lastAutomaticStop !== undefined &&
+    (!s.lastAutomaticStop ||
+      !["lock", "sleep"].includes(s.lastAutomaticStop.reason) ||
+      !nonnegative(s.lastAutomaticStop.atEpochMs))
+  ) {
+    const { lastAutomaticStop: _, ...rest } = s;
+    return rest;
+  }
   return s;
 }

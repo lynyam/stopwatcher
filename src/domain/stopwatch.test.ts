@@ -117,3 +117,23 @@ describe("stopwatch", () => {
     expect(transition(running, "start", 2)).toBe(running);
   });
 });
+
+it("restores automatic-stop metadata and clears it on resume or reset", () => {
+  const stopped = {
+    ...transition(transition(initialState(), "start", 1000), "stop", 5000),
+    lastAutomaticStop: { reason: "lock" as const, atEpochMs: 5000 },
+  };
+  expect(restore(JSON.parse(JSON.stringify(stopped)))).toEqual(stopped);
+  expect(
+    transition(stopped, "start", 100000).lastAutomaticStop,
+  ).toBeUndefined();
+  expect(
+    transition(stopped, "reset", 100000).lastAutomaticStop,
+  ).toBeUndefined();
+  expect(
+    restore({ ...stopped, lastAutomaticStop: { reason: "bad" } }).status,
+  ).toBe("stopped");
+  expect(
+    restore({ ...stopped, lastAutomaticStop: null }).lastAutomaticStop,
+  ).toBeUndefined();
+});
