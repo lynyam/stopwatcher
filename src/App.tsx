@@ -5,7 +5,12 @@ import {
   type Action,
   type StopwatchState,
 } from "./domain/stopwatch";
-import { loadState, saveState } from "./storage/stopwatchStore";
+import {
+  loadState,
+  saveState,
+  watchState,
+  type Snapshot,
+} from "./storage/stopwatchStore";
 import { StopwatchDisplay } from "./components/StopwatchDisplay";
 import { StopwatchControls } from "./components/StopwatchControls";
 import { LapList } from "./components/LapList";
@@ -14,20 +19,58 @@ export default function App() {
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
+  const revision = useRef(-1);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  function accept(snapshot: Snapshot) {
+    if (snapshot.revision < revision.current) return;
+    // Do not let an old poll erase an optimistic action while its save is pending.
+    if (locked.current && snapshot.revision === revision.current) return;
+    revision.current = snapshot.revision;
+    setState(snapshot.state);
+    setError(snapshot.persistenceError ?? "");
+    setNow(Date.now());
+  }
   async function load() {
-    setError("");
     try {
-      setState(await loadState());
-      setNow(Date.now());
+      accept(await loadState());
     } catch {
       setError("Could not read saved stopwatch. Please retry.");
     }
   }
   useEffect(() => {
-    void load();
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    const refresh = async () => {
+      try {
+        const snapshot = await loadState();
+        if (!disposed) accept(snapshot);
+      } catch {
+        if (!disposed)
+          setError("Could not read saved stopwatch. Please retry.");
+      }
+    };
+    void watchState((snapshot) => {
+      if (!disposed) accept(snapshot);
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(() => {
+        /* Periodic authoritative reads also cover missed events. */
+      });
+    void refresh();
+    // This is read-only reconciliation, never a lock/focus/visibility detector.
+    const poll = window.setInterval(() => void refresh(), 1000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      disposed = true;
+      unlisten?.();
+      window.clearInterval(poll);
+      window.removeEventListener("focus", refresh);
+    };
   }, []);
   useEffect(() => {
     if (state?.status !== "running") return;
@@ -58,11 +101,13 @@ export default function App() {
     setState(next);
     setNow(timestamp);
     try {
-      await saveState(next);
+      accept(await saveState(next, revision.current));
     } catch {
-      setState(state);
+      // A native stop may have happened while IPC failed. Never restore this closure's state.
+      locked.current = false;
+      await load();
       setError(
-        "Could not save this action. Your previous state has been restored. Please retry.",
+        "Could not save this action. Reloaded the native state where available. Please retry.",
       );
     } finally {
       locked.current = false;
@@ -81,6 +126,15 @@ export default function App() {
               ]
             }
           </p>
+          {state.lastAutomaticStop && (
+            <p className="status">
+              Automatically stopped:{" "}
+              {state.lastAutomaticStop.reason === "lock"
+                ? "computer locked"
+                : "system sleep"}{" "}
+              at {new Date(state.lastAutomaticStop.atEpochMs).toLocaleString()}.
+            </p>
+          )}
           <StopwatchDisplay milliseconds={elapsed(state, now)} />
           <StopwatchControls
             status={state.status}
@@ -96,7 +150,7 @@ export default function App() {
       )}
       {error && (
         <p className="error" role="alert">
-          {error} {!state && <button onClick={() => void load()}>Retry</button>}
+          {error} <button onClick={() => void load()}>Retry</button>
         </p>
       )}
       <dialog ref={dialog} onCancel={() => setConfirm(false)}>
